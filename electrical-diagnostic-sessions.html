@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Electrical Diagnostic System</title>
+<meta name="claude:search" content="Electrical load checker with sessions. Paste supply voltage, resistor value, actual voltage and actual current from an Arduino experiment; each Analyze adds results to a growing session log with expected values from Ohm's law, abnormality detection (open circuit, short circuit, wrong resistor, low or high resistance, overload) and recommendations. Start New Session clears the log. Has sound effects and animations. Dark grid background with red corner glow.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{--bg:#0a0a0b;--pn:rgba(16,16,18,.9);--rd:#c8102e;--r2:#ff4256;--tx:#f1f1f1;--mu:#8d8d96;--bd:#4a141c;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 'Chakra Petch',system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(circle at 0 0,rgba(200,16,46,.4),transparent 36%),radial-gradient(circle at 100% 0,rgba(200,16,46,.4),transparent 36%),radial-gradient(circle at 0 100%,rgba(200,16,46,.4),transparent 36%),radial-gradient(circle at 100% 100%,rgba(200,16,46,.4),transparent 36%),linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px) 0 0/32px 32px,var(--bg)}
+main{max-width:1180px;margin:0 auto;padding:24px 16px}h1{font-size:24px;margin:0;letter-spacing:.03em}h2{font-size:15px;margin:0 0 10px;padding-left:10px;border-left:3px solid var(--rd)}.mu{color:var(--mu)}
+.panel{background:var(--pn);border:1px solid var(--bd);padding:16px;margin:14px 0;box-shadow:0 0 24px rgba(200,16,46,.07)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.sid{font:600 18px 'JetBrains Mono',monospace;color:var(--r2)}
+textarea,select{width:100%;margin-top:4px;background:#050506;color:var(--tx);border:1px solid #2b2b31;padding:10px;font:13px 'JetBrains Mono',monospace}textarea:focus,select:focus,button:focus-visible{outline:1px solid var(--r2)}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}.row label{flex:1;min-width:160px;color:var(--mu);font-size:12px}
+.btn{font:inherit;color:var(--tx);background:transparent;border:1px solid var(--bd);padding:9px 16px;cursor:pointer;transition:.15s}.btn:hover{border-color:var(--r2)}.btn:active{transform:scale(.96)}.btn.pri{background:var(--rd);border-color:var(--r2);font-weight:700;letter-spacing:.05em}.btn.arm{border-color:var(--r2);color:var(--r2);animation:pulse 1.1s infinite}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font:12px 'JetBrains Mono',monospace}th,td{padding:7px 9px;border-bottom:1px solid #26161a;text-align:left;vertical-align:top}th{color:var(--mu);font-weight:400;white-space:nowrap}td.n{white-space:nowrap}
+.bdg{padding:1px 7px;border:1px solid;font-size:11px;white-space:nowrap;display:inline-block}.ok{color:#5fd38d;border-color:#2c6b46}.bad{color:var(--r2);border-color:var(--rd)}.warn{color:#e8b04a}
+.sum{display:flex;gap:10px;flex-wrap:wrap}.sum div{border:1px solid var(--bd);padding:8px 14px;min-width:110px}.sum b{font:600 22px 'JetBrains Mono',monospace;display:block}
+.scanbox{position:relative;overflow:hidden}.scanbox.scan::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,transparent,var(--r2),transparent);box-shadow:0 0 14px var(--r2);animation:sc .5s linear}
+@keyframes sc{from{top:0}to{top:100%}}@keyframes rowin{from{opacity:0;transform:translateY(-12px)}}@keyframes rowfl{from{background:rgba(200,16,46,.35)}}@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,66,86,.7)}100%{box-shadow:0 0 0 10px rgba(255,66,86,0)}}@keyframes fl{from{text-shadow:0 0 14px #ff4256;color:#fff}to{text-shadow:none}}@keyframes sh{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+tr.new{animation:rowin .5s ease-out,rowfl 1.4s ease-out}tr.new .bdg.bad{animation:pulse 1.1s ease-out 3}.flash{animation:fl .9s}.shake{animation:sh .4s}
+#out{transition:opacity .3s,transform .3s}#out.fadeout{opacity:0;transform:translateY(8px)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<h1>ELECTRICAL DIAGNOSTIC SYSTEM</h1><p class="mu">Paste readings and press Analyze. Results stack up in the session until you start a new one.</p>
+<div class="panel top"><div><span class="mu">Session</span> <span class="sid" id="sidv"></span><br><span class="mu" id="sst"></span></div><div><button class="btn" id="snd">Sound on</button> <button class="btn" id="ns">Start new session</button></div></div>
+<div class="panel"><h2>Paste readings</h2>
+<p class="mu" style="margin:0 0 6px">One reading per line, 4 numbers: <b style="color:var(--tx)">supply V, resistor Ω, actual V, actual mA</b>. Commas, spaces or tabs (from Excel) all work. Units like V, mA, Ω and 1k are fine.</p>
+<div class="scanbox" id="sb"><textarea id="in" rows="6" spellcheck="false" placeholder="5, 220, 4.95, 22.4&#10;12, 470, 11.8, 0"></textarea></div>
+<div class="row"><label>Resistor tolerance<select id="tol"><option value="1">±1%</option><option value="2">±2%</option><option value="5" selected>±5%</option><option value="10">±10%</option></select></label>
+<label>Resistor power rating<select id="rate"><option value="0.125">0.125 W</option><option value="0.25" selected>0.25 W</option><option value="0.5">0.5 W</option><option value="1">1 W</option><option value="2">2 W</option></select></label></div>
+<button class="btn pri" id="go">ANALYZE</button> <button class="btn" id="ex">Show example format</button></div>
+<div id="msg"></div><div id="out"></div></main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const RS=[100,220,330,470,1000],RM=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+const fmt=(x,d=2)=>x>=1e6?'∞':isFinite(x)?(+x).toFixed(d):'—';
+const RC={'NORMAL':['Measurements are within the expected range.','Continue monitoring.'],'WRONG RESISTOR VALUE':['Verify the resistor color bands or nominal resistance.','Check that the installed resistor matches the selected one.'],'OPEN CIRCUIT':['Inspect the wiring connections.','Check whether the resistor or wires are disconnected.'],'POSSIBLE SHORT CIRCUIT':['Disconnect the supply.','Look for unintended connections.','Check the load before restarting.'],'LOW RESISTANCE':['Verify the component value.','Inspect the component and the measurement connections.'],'HIGH RESISTANCE':['Verify the component value.','Inspect the component and the measurement connections.'],'OVERLOAD':['Compare the calculated power with the resistor’s rated power.','Use a resistor with a higher power rating.']};
+/* sound (Web Audio, no files) */
+let AC=null;
+function snd(t){if(S.mute)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state=='suspended')AC.resume();
+const tone=(f,d,ty,at,v,f2)=>{const T=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.setValueAtTime(f,T);if(f2)o.frequency.exponentialRampToValueAtTime(f2,T+d);g.gain.setValueAtTime(.0001,T);g.gain.exponentialRampToValueAtTime(v,T+.01);g.gain.exponentialRampToValueAtTime(.0001,T+d);o.connect(g);g.connect(AC.destination);o.start(T);o.stop(T+d+.03)};
+if(t=='click')tone(600,.06,'square',0,.05);
+if(t=='ok'){tone(660,.14,'sine',0,.12);tone(990,.22,'sine',.12,.12)}
+if(t=='bad'){tone(220,.16,'sawtooth',0,.09);tone(165,.16,'sawtooth',.2,.09);tone(220,.16,'sawtooth',.4,.09)}
+if(t=='err'){tone(180,.25,'square',0,.07)}
+if(t=='new')tone(900,.4,'triangle',0,.1,180)}catch(e){}}
+/* electrical calculations and rule-based check */
+function calc(r){r.iE=r.vs/r.rE*1000;r.pE=r.vs*r.vs/r.rE;r.rc=r.i>0.001?Math.min(r.v/(r.i/1000),1e6):1e6;r.p=r.v*r.i/1000;const cp=x=>Math.max(-1000,Math.min(1000,x));r.dR=cp((r.rc-r.rE)/r.rE*100);r.dV=cp((r.v-r.vs)/r.vs*100);r.dI=cp((r.i-r.iE)/r.iE*100);return r}
+function rule(r){const t=r.tol;
+if(r.i<0.05*r.iE)return['OPEN CIRCUIT','Current is under 5% of the expected '+fmt(r.iE)+' mA.'];
+if(r.rc<0.2*r.rE)return['POSSIBLE SHORT CIRCUIT','Calculated resistance ('+fmt(r.rc)+' Ω) is under 20% of the expected '+r.rE+' Ω.'];
+if(Math.abs(r.dR)<=t+2)return r.p>r.rate?['OVERLOAD','Resistance is fine, but power ('+fmt(r.p,3)+' W) exceeds the '+r.rate+' W rating.']:['NORMAL','Resistance deviation ('+fmt(r.dR)+'%) is within ±'+t+'% plus a 2% measurement margin.'];
+const o=RS.find(x=>x!==r.rE&&Math.abs(r.rc-x)/x*100<=t+2);
+if(o)return['WRONG RESISTOR VALUE','Calculated resistance matches '+o+' Ω, not the expected '+r.rE+' Ω.'];
+return r.dR<0?['LOW RESISTANCE','Resistance is '+fmt(-r.dR)+'% below expected.']:['HIGH RESISTANCE','Resistance is '+fmt(r.dR)+'% above expected.']}
+function parse(t){const rows=[],bad=[],badTxt=[];t.split(/\r?\n/).forEach((ln,k)=>{if(!ln.trim())return;const tk=ln.replace(/ohms?|[Ωω]/gi,' ').replace(/mA|V|W/gi,' ').split(/[\s,;\t]+/).filter(Boolean),nums=tk.map(x=>{const m=/^([-+]?\d*\.?\d+)([kK]?)$/.exec(x);return m?parseFloat(m[1])*(m[2]?1000:1):NaN});
+if(!nums.some(x=>!isNaN(x)))return;const[a,b,c,d]=nums;if(nums.length<4||!(a>0&&b>0&&c>=0&&d>=0)){bad.push(k+1);badTxt.push(ln);return}rows.push({vs:a,rE:b,v:c,i:d})});return{rows,bad,badTxt}}
+/* session state */
+const now=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),newId=()=>'S-'+Math.random().toString(36).slice(2,6).toUpperCase();
+let S={sid:'',start:'',rows:[],n:0,mute:false,fresh:[]},shown={t:0,n:0,a:0},busy=0,armed=0,tm;
+const save=()=>{try{localStorage.setItem('eds-s2',JSON.stringify({sid:S.sid,start:S.start,rows:S.rows,n:S.n,mute:S.mute}))}catch(e){}};
+try{const o=JSON.parse(localStorage.getItem('eds-s2')||'null');if(o&&o.sid)Object.assign(S,o)}catch(e){}
+if(!S.sid){S.sid=newId();S.start=now()}
+const msg=t=>{$('#msg').innerHTML=t?`<div class="panel warn">${esc(t)}</div>`:''};
+function pop(sel,cls){const e=$(sel);e.classList.remove(cls);void e.offsetWidth;e.classList.add(cls)}
+function head(){$('#sidv').textContent=S.sid;$('#sst').textContent='started '+S.start+' · '+S.rows.length+(S.rows.length==1?' reading':' readings');$('#snd').textContent='Sound '+(S.mute?'off':'on')}
+function count(el,to,from){if(!el)return;if(RM||from==to){el.textContent=to;return}const t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/500);el.textContent=Math.round(from+(to-from)*k);if(k<1)requestAnimationFrame(f)})(t0)}
+function render(){head();const R=S.rows;if(!R.length){$('#out').innerHTML='<div class="panel mu">No readings in this session yet. Paste readings above and press ANALYZE.</div>';shown={t:0,n:0,a:0};return}
+const ab=R.filter(r=>r.d!='NORMAL').length,tt=R.length,nn=tt-ab;
+$('#out').innerHTML=`<div class="panel"><h2>Session results</h2><div class="sum"><div><span class="mu">Readings</span><b id="cT">${shown.t}</b></div><div><span class="mu">Normal</span><b id="cN" style="color:#5fd38d">${shown.n}</b></div><div><span class="mu">Abnormal</span><b id="cA" style="color:var(--r2)">${shown.a}</b></div></div></div>
+<div class="panel tw"><table><tr><th>#</th><th>Setup</th><th>Expected V / mA / W</th><th>Actual V / mA</th><th>Calc. R / P</th><th>Deviation V / I / R</th><th>Status</th><th>Why and what to do</th></tr>${R.slice().reverse().map(r=>`<tr class="${S.fresh.includes(r.n)?'new':''}"><td class="n">${r.n}</td><td class="n">${r.vs} V · ${r.rE} Ω</td><td class="n">${r.vs} / ${fmt(r.iE)} / ${fmt(r.pE,3)}</td><td class="n">${fmt(r.v,3)} / ${fmt(r.i)}</td><td class="n">${fmt(r.rc)} Ω / ${fmt(r.p,3)} W</td><td class="n">${fmt(r.dV)}% / ${fmt(r.dI)}% / ${fmt(r.dR)}%</td><td><span class="bdg ${r.d=='NORMAL'?'ok':'bad'}">${r.d=='NORMAL'?'NORMAL':'ABNORMAL'}</span><br><b>${r.d}</b></td><td>${esc(r.why)}<ul style="margin:4px 0 0;padding-left:16px">${RC[r.d].map(x=>`<li>${x}</li>`).join('')}</ul></td></tr>`).join('')}</table></div>
+<p class="mu" style="font-size:12px">Expected values come from Ohm’s law (I = V / R, P = V² / R). The status is a rule-based electrical check, not a machine learning prediction.</p>`;
+count($('#cT'),tt,shown.t);count($('#cN'),nn,shown.n);count($('#cA'),ab,shown.a);shown={t:tt,n:nn,a:ab};S.fresh=[]}
+function run(){if(busy)return;const{rows,bad,badTxt}=parse($('#in').value),tol=+$('#tol').value,rate=+$('#rate').value;
+if(!rows.length){msg('No valid readings found. Each line needs 4 numbers: supply V, resistor Ω, actual V, actual mA.'+(bad.length?' Problem line(s): '+bad.join(', ')+'.':''));snd('err');pop('#sb','shake');return}
+busy=1;msg('');snd('click');$('#sb').classList.add('scan');
+setTimeout(()=>{$('#sb').classList.remove('scan');const add=rows.map(r=>{r.tol=tol;r.rate=rate;calc(r);[r.d,r.why]=rule(r);if(r.d=='NORMAL'&&Math.abs(r.dV)>10)r.why+=' Note: actual voltage is '+fmt(r.dV)+'% from the supply voltage, so check the supply and probe connection.';r.n=++S.n;return r});
+S.rows.push(...add);S.fresh=add.map(r=>r.n);$('#in').value=badTxt.join('\n');if(bad.length)msg('Skipped '+bad.length+' line(s) that need 4 valid numbers. They stay in the box so you can fix them.');save();render();snd(add.some(r=>r.d!='NORMAL')?'bad':'ok');busy=0},RM?0:520)}
+function disarm(){armed=0;clearTimeout(tm);const b=$('#ns');b.textContent='Start new session';b.classList.remove('arm')}
+function ns(){if(S.rows.length&&!armed){armed=1;const b=$('#ns');b.textContent='Click again to erase all readings';b.classList.add('arm');tm=setTimeout(disarm,3500);return}
+disarm();snd('new');const o=$('#out');o.classList.add('fadeout');setTimeout(()=>{S.sid=newId();S.start=now();S.rows=[];S.n=0;S.fresh=[];$('#in').value='';msg('');save();o.classList.remove('fadeout');render();pop('#sidv','flash')},RM?0:300)}
+$('#go').onclick=run;$('#ns').onclick=ns;
+$('#snd').onclick=()=>{S.mute=!S.mute;save();head();snd('click')};
+$('#ex').onclick=()=>{$('#in').value='example format only - not real readings\n5, 220, 4.95, 22.4\n12, 470, 11.8, 0';$('#in').focus()};
+render();
+</script></body></html>
